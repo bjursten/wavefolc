@@ -37,7 +37,7 @@ version that has extra rules.
 
 | | This tracker | With extra rules |
 |---|---|---|
-| Right room, several people moving | 26 of 43 test positions | 26 of 43 |
+| Right room, several people moving | 26 of 43 test positions | 26 of 43. About 19 would be luck |
 | Within 3.5 m | 30 of 43 | 30 of 43 |
 | False second figure with one person moving | 40 % of the time | 28 % |
 

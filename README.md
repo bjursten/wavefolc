@@ -77,7 +77,7 @@ From tests with a real router:
 |---|---|
 | **10 ×** | the resting level when somebody moves near a good link |
 | **77 to 89 %** | of the time in the right room, with one person moving. Chance is 11 % |
-| **26 of 43** | test positions in the right room with several people moving, helped by ordinary motion sensors |
+| **26 of 43** | test positions in the right room with several people moving, helped by ordinary motion sensors. About 19 would be luck |
 | **52 % to 0.6 %** | of the time with false motion when it is quiet, before and after the antenna jumps are removed |
 
 The room results come from recordings that the model had never seen. The lower number includes an unreliable link. This is a research

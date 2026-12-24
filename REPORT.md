@@ -11,7 +11,7 @@ room looks like across all links, and follows one to five people over time. It t
 
 In tests, a moving person raises the measured variation about ten times on a good link. With one person moving, the right room was named
 in 77 % of 5-second windows in a round the model had not seen (chance 11 %), and in 89 % without one unreliable link. With several people
-moving, and help from ordinary motion sensors, the right room was found for 26 of 43 test positions. People sitting still could not be
+moving, and help from ordinary motion sensors, the right room was found for 26 of 43 test positions. About 19 would be luck. People sitting still could not be
 told from an empty room, and breathing was not found. When it was quiet the method first showed motion 52 % of the time. The cause was
 sudden jumps in the level of single receive antennas, and when they were removed 0.6 % was left.
 
@@ -139,7 +139,7 @@ rounds are not fully independent. The agreement with independent motion sensors 
 
 | Test | Result |
 |---|---|
-| Test positions, not used for training | Right room for 26 of 43, within 3.5 m for 30 |
+| Test positions, not used for training | Right room for 26 of 43, within 3.5 m for 30. About 19 in the right room would be luck |
 | False second figure with one person moving | 28 % of the time |
 
 The tracker in [`live/`](live/) has fewer special rules. On the same data it gave 26 of 43, 30, and a false
