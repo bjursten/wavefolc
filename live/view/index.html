@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wavefolc</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #e8e9e4; color: #33383a; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    canvas { display: block; touch-action: none; }
+    p { position: fixed; left: 20px; bottom: 16px; margin: 0; max-width: calc(100vw - 40px); }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <p id="note" hidden>Invented house, invented people. Figures: where the measurement says they are. Black rings: where they really are.</p>
+  <script type="module" src="view.js"></script>
+</body>
+</html>

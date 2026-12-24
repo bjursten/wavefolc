@@ -1,0 +1,260 @@
+# Wavefolc: a method for seeing where people move, with a Wi-Fi router
+
+Technical report, December 2026. Not peer reviewed.
+
+## Abstract
+
+Somebody who moves changes the radio channel between a Wi-Fi router and the devices around it. This report describes Wavefolc, a whole
+method with the router at the centre: from what the router measures to people in the rooms of a house, live and in 3D. The router is the
+sensor, and the devices that are already there are the other ends. The method finds the motion on each link, learns what movement in each
+room looks like across all links, and follows one to five people over time. It takes plain amplitudes and is not tied to one chip.
+
+In tests, a moving person raises the measured variation about ten times on a good link. With one person moving, the right room was named
+in 77 % of 5-second windows in a round the model had not seen (chance 11 %), and in 89 % without one unreliable link. With several people
+moving, and help from ordinary motion sensors, the right room was found for 26 of 43 test positions. People sitting still could not be
+told from an empty room, and breathing was not found. When it was quiet the method first showed motion 52 % of the time. The cause was
+sudden jumps in the level of single receive antennas, and when they were removed 0.6 % was left.
+
+The measurements came from the channel monitor in a Broadcom BCM43684 chip, `csimon`, read through Linux's open `brcmfmac` driver with
+unmodified firmware. The only earlier uses of it that have been found go through Broadcom's closed driver. The evaluation is
+small, and nobody has reproduced it yet.
+
+## 1. Introduction
+
+A body that moves near the path between two radios changes the channel between them. Much research has used this to detect people, tell
+rooms apart or count persons, often in a lab or with hardware placed for the purpose. What has been missing is an open description of
+the whole way, from the radio to people in a house, that others can repeat and test.
+
+This report contributes:
+
+1. **The method as a whole** ([docs/method.md](docs/method.md)): motion, rooms, several people and a live 3D view, measured by
+   the router itself. It is included as a [running program](live/).
+2. **Tests that show when it fails:** on a round the model has not seen, against shuffled room names, and against each link's own noise.
+3. **An evaluation on real measurements**, including what did not work (sections 4 and 5).
+4. **An open way to read a chip** that has only been found used through closed software before (section 3.2 and
+   [appendix A](docs/csimon.md)).
+
+### Is it new?
+
+**The method as a whole.** No other open project has been found that joins all of the steps with the router itself as the sensor and only
+ordinary devices at the other end.
+Section 2 lists the closest ones. That search was less thorough than the one for the chip.
+
+**Reading the chip.** No earlier work that reads `csimon` through an open driver has been found. The search in December 2026 covered
+GitHub (code, repositories, issues and commits), GitLab, the OpenWrt thread on open Broadcom drivers, research databases, and the web in
+English and Chinese. The timeline points the same way: the open driver learned to run this chip in the OpenWrt port by mlody1212 [7],
+whose source was published on 16 December 2026.
+
+Not finding something does not prove that it does not exist. If you know of earlier work, please open an issue, and the report will be
+corrected.
+
+The idea of sensing people with ordinary Wi-Fi devices is **not** new, and neither is telling rooms apart or handling several
+people. Section 2 lists who did that before.
+
+## 2. Related work
+
+**The same monitor, through closed software.** A thesis at TU Darmstadt, completed in January 2025, reverse engineered
+Broadcom's userland, driver and firmware for the CSI monitor [4]. Only its description has been found, not the thesis itself. Two open
+projects from 2026 use `csimon` through Broadcom's own driver: one on an ASUS GT-AX11000, with motion and three positions in a
+room [5], and one on a Fiberhome HG6371F, with presence for the whole place [6].
+
+**CSI from Broadcom chips with modified firmware.** Nexmon CSI covers several older chips [1]. AX-CSI did it on the BCM43684
+in 2021 [2], and BE-CSI on Wi-Fi 7 access points in 2026 [3].
+
+**CSI on OpenWrt with other chips.** There is open work for Qualcomm IPQ8074 [8] and MediaTek MT7986 [9].
+
+**Ordinary devices, rooms and several people.** "Et Tu Alexa?" detected which rooms were occupied from outside the building,
+in 11 offices and apartments [10]. A commercial system on millions of routers handles several people by which device is
+nearest [11]. CSI-Bench is an open data set from real homes that includes room-level localisation [12]. mesh-radar-wifi [13]
+and Wisp [14] show rooms on a floor plan with ESP32 boards.
+
+## 3. Method
+
+### 3.1 From radio waves to people
+
+```mermaid
+flowchart LR
+  A[Stationary<br/>Wi-Fi devices] <-->|radio waves| B((Router))
+  B -->|channel<br/>measurements| C[Motion<br/>per link]
+  C --> D[Which room]
+  D --> E[Who is where]
+  E --> F[Live 3D view]
+```
+
+*Figure 1. The method, with the router at the centre. Only the router's part depends on the hardware.*
+
+The steps in short. [docs/method.md](docs/method.md) describes them so that they can be repeated with other hardware.
+
+- **Motion:** normalise each record, average neighbouring frequencies, remove jumps in the antenna levels, and take the variation over
+  one second.
+- **Room:** for each link, how much each group of frequencies varies, for each antenna. Somebody walks around for 25 seconds
+  in each room, in two rounds. A linear model learns one round and is tested on the other.
+- **Tracking:** a hidden Markov model over which rooms are occupied, by one to five people. Ordinary motion sensors in some
+  rooms limit what it may believe.
+- **View:** a figure for each person, live in a 3D model of the building. A figure stays for a while where somebody was last seen moving.
+
+### 3.2 The source used in the tests
+
+The method takes amplitudes from any source. In the tests they came from `csimon`, the channel monitor in the firmware of Broadcom's
+BCM43684.
+
+`brcmfmac` already gives the firmware some host memory (HME), and region 5 of it is the ring for `csimon`. The firmware offers
+the monitor in bit 0 of `dcap2`, and uses the ring only if the host answers with the same bit in `hcap2`. The driver wrote 0
+there. [The patch](patches/822-wifi-brcmfmac-bca-read-the-csi-monitor-ring.patch) answers with the bit when the module
+parameter `bca_csimon` is set, and lets root read whole records from a sysfs file. The ring layout comes from Broadcom's
+published header `bcm_csimon.h` (ISC licence). No code was copied. Commands and record format are in
+[appendix A](docs/csimon.md).
+
+### 3.3 Setup
+
+- A router with the BCM43684 chip, firmware 17.10.188.75, about 10 records per second and device.
+- Ordinary Wi-Fi devices that stay in one place as the other ends. No Wi-Fi hardware was added for the measurements. One link was
+  unreliable, so results are given with and without it.
+- Portable devices are kept out of the room model, because they move.
+
+## 4. Results
+
+*Table 1. Motion on one link (160 MHz, one recording of 110 s, first movement and then none).*
+
+| Measure | Still | Moving | Contrast |
+|---|---|---|---|
+| Amplitude per frequency | 0.048 | 0.24 | 5 |
+| Averaged over neighbouring frequencies | 0.012 | 0.12 | 10 |
+
+*Table 2. Which room, one person.*
+
+| Test | Result | Compare with |
+|---|---|---|
+| Unseen round, "nobody" is one of the classes | 77 % of 5 s windows | Chance 11 %. Shuffled labels 14 % on average, 43 % at most |
+| The same, without the unreliable link | 89 % | Shuffled labels 10 % on average, 35 % at most |
+| All links, a single number per link | 72 % | |
+| Several people moving, a single number per link | About a quarter of the rooms | |
+
+The unreliable link was left out after the first result was known. Removing any other single link changed the result to between 63 and
+80 %. The first row was computed by the original program and again by the
+separate rewrite in [`examples/sensing.py`](examples/sensing.py), with the same result. The
+rounds are not fully independent. The agreement with independent motion sensors varied a lot.
+
+*Table 3. Several people, with motion sensors helping the tracker.*
+
+| Test | Result |
+|---|---|
+| Test positions, not used for training | Right room for 26 of 43, within 3.5 m for 30 |
+| False second figure with one person moving | 28 % of the time |
+
+The tracker in [`live/`](live/) has fewer special rules. On the same data it gave 26 of 43, 30, and a false
+second figure 40 % of the time.
+
+*Table 4. What did not work.*
+
+| Tried | Outcome |
+|---|---|
+| People sitting still | Could not be told from an empty room |
+| Breathing, at 10 records per second | No common peak in the spectrum |
+| Phase difference between antennas | Contrast 2.6, against 5 for amplitude |
+| Small neural network trained on added-up recordings of one person | 74-77 % of the rooms in artificial mixtures of three people, against 33 % before. On real measurements it was worse: 0.63-0.72 against 0.82, where 0.5 is chance |
+| Splitting each second into a mixture of known rooms | False second figure 75 % of the time, against 28 % |
+| Slow changes over ten seconds instead of fast ones, for naming the room | 49 % of 10 s windows, against 84 % |
+| Correlation between neighbouring records [15], for detecting that somebody walks | 0.82 alone and 0.90 combined, against 0.91 for the usual motion value (best link, 0.5 is chance) |
+
+*Table 5. How much of the time a link showed only its own noise (5 s windows, coherence below 0.1).*
+
+| Link | Only noise | Median coherence |
+|---|---|---|
+| The weakest link | 76 % | 0.02 |
+| The others | 0 to 41 % | 0.15 to 0.84 |
+
+*Table 6. Motion shown before and after jumps in the antenna levels were removed. Quiet means at least five minutes from any change of a
+motion sensor.*
+
+| Measure | Before | After |
+|---|---|---|
+| Motion shown when it was quiet | 52 % of the time | 0.6 % |
+| The same, when the tracker got no help from the sensors | 48 % | 0.9 % |
+| Real motion that was shown, no help from the sensors | 91 % | 82 % |
+| The right room for it, no help from the sensors | 37 % | 50 % |
+
+The third row looks better before the correction than it was, because motion was shown half of the time anyway. The correction does not
+make the method more sensitive. A short passage is often missed, and the sample is small.
+
+The jumps have an exact form. One of the four receive antennas changes its level in a single step, by about a quarter on one link,
+and the shape over the frequencies stays the same to within 2 %. A person changes the shape. On one link the jumps came exactly every
+fourth second and lasted for about one, and that link alone caused all of the false motion. On the weakest link in table 5 there were
+jumps in 97 % of the seconds, so most of what looked like noise there was jumps: without them its motion value fell from 0.038 to 0.009.
+Leaving out the link with the regular jumps was no solution. It carried real information too, and the result in table 3 fell
+from 26 to 16 of 43.
+
+The correction uses only earlier records, and the room model was not trained again. Tables 1 to 5 were made before it was added.
+
+## 5. Discussion
+
+- **A link senses a zone, not a room.** It also reacts through interior walls. "The room where the device stands" is the wrong
+  way to read it.
+- **Several people are hard for a simple reason.** In most of the misses the right room was not the best guess in any single
+  second. The strongest mover hides the others. Better tracking cannot repair that.
+- **Artificial mixtures are not a test.** Two methods looked good on them and failed on real measurements. Compare with a control
+  that only measures how much movement there is in the whole building.
+- **One unreliable link can spoil the rest.** It cost more than ten percentage points.
+- **Check that each link measures something.** The usual motion value cannot tell movement from noise or from jumps in the receiver. One
+  link in the room model hardly reacted to movement, and that was not noticed until each record was compared with the next.
+  [docs/method.md](docs/method.md) has the check.
+- **Test with nobody moving.** False motion like that in table 6 does not show in a test where people walk about.
+- **Electronics can look like breathing.** The jumps on one link had a rhythm of exactly 0.2500 Hz, close to a person's breathing at
+  rest. The peak was as narrow as a 15-minute window allows. Breathing drifts.
+- **Unknown rooms are a trap.** A room that has not been learned is shown as another room, often with high confidence.
+
+## 6. Limitations
+
+- The tests are few and made with one router, so the numbers may be quite different elsewhere.
+- Some thresholds were chosen on the same data as they were tested on.
+- In table 3 the motion sensors help the tracker, so the numbers do not describe Wi-Fi alone.
+- In table 6 motion sensors decide what is quiet, and they can miss somebody. The limits were set on the same data. The correction was only
+  tested on 20 MHz links, and what makes the antenna levels jump has not been found.
+- **The monitor can take a radio down.** Stopping and starting it with a full client list can do that. See the pitfalls in
+  [appendix A](docs/csimon.md).
+- Tested on one firmware version only.
+
+## 7. Privacy
+
+The method can show that somebody is home and roughly where, through walls and without them noticing. Use it only on your own
+network and in your own home, and tell the people who live there. Recordings of this kind show when people are
+present, so none are published.
+
+## 8. Conclusion
+
+A Wi-Fi router and ordinary devices were enough to go the whole way from radio waves to people in a 3D house. In the tests the method saw
+motion and named the room of a single person most of the time. For several people it is a hint, not a sensor to rely on, and somebody who
+sits still is not found. The next thing to learn is how well it works in other buildings and with other chips.
+
+## Availability
+
+This repository has the method, the [running program](live/) with a tracker for several people and a 3D view of an invented house, a
+smaller example program, and the driver patch. The recordings are not included. Everything here is under the [ISC licence](LICENSE), like
+`brcmfmac`. No firmware is included.
+
+## Acknowledgements
+
+[mlody1212](https://github.com/mlody1212) wrote the support for this chip in `brcmfmac` and the OpenWrt port. Without it there
+would be nothing to patch.
+
+## References
+
+1. Nexmon CSI. <https://github.com/seemoo-lab/nexmon_csi>
+2. AX-CSI: Enabling CSI Extraction on Commercial 802.11ax Wi-Fi Platforms. WiNTECH 2021.
+   <https://dl.acm.org/doi/10.1145/3477086.3480833>
+3. BE-CSI: Unlocking 320 MHz CSI on Commodity Wi-Fi 7 Devices. 2026. <https://doi.org/10.1145/3831662.3844167>
+4. Reversing Broadcom's WiFi CSI Monitor. Thesis, SEEMOO, TU Darmstadt, 2025.
+   <https://www.seemoo.tu-darmstadt.de/theses/reversing-broadcoms-wifi-csi-monitor/>
+5. RPi-Asus-RuView. 2026. <https://github.com/Kolya080808/RPi-Asus-RuView>
+6. libre-hg6371f-ap. 2026. <https://github.com/gsh20040816/libre-hg6371f-ap>
+7. OpenWrt for Archer AX6000 v1 and AX11000 v1. 2026. <https://github.com/mlody1212/openwrt-archer-ax6000-11000>
+8. ath11k-cfr-ipq8074. 2026. <https://github.com/kk1987/ath11k-cfr-ipq8074>
+9. Router CSI Toolkit. 2026. <https://github.com/jjjwu/router-csi-toolkit>
+10. Et Tu Alexa? When Commodity WiFi Devices Turn into Adversarial Motion Sensors. NDSS 2020.
+    <https://www.ndss-symposium.org/ndss-paper/et-tu-alexa-when-commodity-wifi-devices-turn-into-adversarial-motion-sensors/>
+11. Scaling WiFi Sensing for Ubiquitous Home Monitoring. 2025. <https://arxiv.org/abs/2506.04322>
+12. CSI-Bench: A Large-Scale In-the-Wild Dataset for Multi-task WiFi Sensing. 2025. <https://arxiv.org/abs/2505.21866>
+13. mesh-radar-wifi. 2026. <https://github.com/deddroid/mesh-radar-wifi>
+14. Wisp. 2026. <https://github.com/albert-canfield/wisp>
+15. WiDetect: Robust Motion Detection with a Statistical Electromagnetic Model. IMWUT 2019.
+    <https://doi.org/10.1145/3351280>

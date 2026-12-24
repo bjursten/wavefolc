@@ -1,0 +1,145 @@
+# The method, for any hardware
+
+This describes how to go from Wi-Fi channel measurements to "somebody is moving in that room". Only the reading is tied to
+Broadcom. The rest works on any source that gives amplitudes per frequency, for several links, about ten times a second.
+[`examples/sensing.py`](../examples/sensing.py) contains steps 2 to 6 in less than 200 lines of Python.
+
+It has only been run on one Broadcom router. It should work with other hardware too, but nobody has tested that yet.
+
+## What you need
+
+- **A source of CSI.** For example `csimon` ([appendix A](csimon.md)), nexmon_csi, an ESP32, or an OpenWrt router with a
+  MediaTek or Qualcomm chip and a CSI patch.
+- **Fixed links.** Each link is one device that stays in one place and has power all the time. The more of them, and the more
+  spread out, the better.
+- **A computer that is always on.** The model is small and uses 2-3 % of one core.
+
+Leave out everything that moves or belongs to a person, such as phones, watches and laptops. One
+unreliable link can cost more than ten percentage points.
+
+## Step 1: collect
+
+Take about ten measurements per second and link. Store amplitudes as `[record, frequency, antenna]`. Never mix bandwidths: a
+device that changes from 80 to 160 MHz is a new link.
+
+## Step 2: motion on one link
+
+For each second:
+
+1. Average the amplitude over neighbouring frequencies, separately for each antenna. Use 15 neighbours when there are 60
+   frequencies or more, otherwise 3, with half a window between the starts.
+2. Divide each record by its own mean. That removes changes in signal strength.
+3. For each value, take the standard deviation over the ten records divided by the mean.
+4. The median of those is one number for motion.
+
+Between 1 and 2, remove the jumps described below.
+
+Learn the resting level of each link by itself, for example the lowest tenth over a few hours. Compare with that and never
+with a fixed number.
+
+### Remove jumps in the antenna levels
+
+On some links one receive antenna changes its level in a single step, back and forth, with nobody there. Step 2 takes that for motion.
+In the tests it gave false motion 52 % of the time when it was quiet, and 0.6 % when the jumps were removed.
+
+A person changes the shape over the frequencies. A jump only moves a whole antenna up or down. For each record:
+
+1. Take the resting shape: the median of the last 200 records, about 20 seconds, for each value.
+2. Divide the record by it. The median over the frequencies is the level of each antenna.
+3. It is a jump if the level of any antenna is more than 6 % away from the mean of the antennas, and the values are still within 2 %
+   of the resting shape when the levels have been divided out (median).
+4. If it is a jump, divide each antenna by its level. Otherwise leave the record alone.
+
+`Steady` in [`examples/sensing.py`](../examples/sensing.py) does this. The limits were tested on 20 MHz links with four antennas.
+
+## Check each link before you go on
+
+A link can look busy and still measure nothing. The number from step 2 cannot tell movement from noise. Three checks help:
+
+- **Coherence.** Movement is still there in the next record, a tenth of a second later. Noise is not. Take the correlation between
+  each record and the next over five seconds. White noise gives 0.00, and below 0.1 the link counts as noise.
+  `sensing.py links <file>` prints it, and how often the antenna levels jump.
+- **Walk.** Walk around where the device stands. If the number does not move, the link is no use, however lively it looks.
+- **Quiet.** Record while nobody moves. Whatever the method shows then is false.
+
+What this showed in the tests:
+
+- **A link can be almost dead.** One hardly changed when somebody walked past. It looked like plain noise, but most of it was antenna
+  jumps, in 97 % of the seconds.
+- **Electronics can look like breathing.** In one case the antenna jumps came at exactly 0.2500 Hz. A person drifts. Something that repeats
+  exactly every four seconds is electronics.
+- **Do not throw away a link because it jumps.** The one with the regular jumps also carried real information. Without it the rooms
+  got clearly worse.
+- **High coherence does not prove that somebody is there.** A link can be high all the time. Compare a link with itself
+  over time, not with other links.
+
+Coherence is a check, not a better sensor. It did not find walking people better than step 2: 0.82 alone and 0.90
+together with step 2, against 0.91 for step 2 alone (best link, 0.5 is chance).
+
+The idea of using the correlation between neighbouring records comes from
+[WiDetect](https://doi.org/10.1145/3351280), and the idea of comparing with the receiver's own noise from
+[wifisense-pi](https://github.com/The-Masked-Bear/wifisense-pi). No code was copied.
+
+## Step 3: a fingerprint per second
+
+Keep all the values from step 2.3 instead of only the median, take `log(1000 · value + 3)`, and put the links after each other
+in one long row. A link that is silent is given its average.
+
+## Step 4: learn the rooms
+
+1. Walk around in one room for 25 seconds while you record. Do the same in every room, and once with nobody moving.
+2. **Do the whole round twice.** Take the second round in the opposite order.
+3. Everybody else should sit still, or preferably be somewhere else.
+4. Train a linear discriminant with a shrunk covariance. There are few recordings and many values, so a bigger model learns the
+   recording and not the room.
+5. Include every room. A room that is left out is shown as another one, often with high confidence.
+
+## Step 5: test it honestly
+
+- **Learn from one round and test on the other.** Seconds from the same recording are almost copies of each other. Mixing them
+  between training and test gives a very good number that means nothing.
+- **Shuffle the room names and run the test again.** That is what the method gives when there is nothing to learn.
+- **Test on another day, with other people moving.** Expect a much lower number.
+- **Use an independent witness.** A cheap motion sensor in one room is enough. Compare with random times, not only with chance.
+- Merge rooms that cannot be told apart, and say so.
+
+## Step 6: follow over time
+
+Single seconds jump. A hidden Markov model calms them with three rules:
+
+- Somebody who moves can go to another room, stop, or go on.
+- Somebody who is still stays where they are, and looks like "nobody moving".
+- Only somebody who moves can change room.
+
+This also gives a place for a person who sits down: where they were last seen moving. That is an assumption, not a measurement.
+Let it fade.
+
+## Step 7: several people
+
+This is the weak part. The rules, in code in [`live/tracker.py`](../live/tracker.py):
+
+- The state is who is where, for one to five people at once: each one moves or is still in a room. Only the 120 most likely
+  states are kept each second.
+- A second with several people moving is scored as the average of how well it fits each of their rooms.
+- Nobody can walk further in a second than a person can. If the motion jumps between two rooms far apart, there are two people.
+- Two people in the same room count as one.
+- A room that is the best guess again and again, although nobody is shown there, gets one more person.
+- A figure stays where somebody was last seen: three minutes in a room people walk through, an hour where they sit down.
+- Ordinary motion sensors help a lot where they exist. A sensor that switches on puts somebody there, and a silent one empties
+  the room.
+
+Three things to know before you try to improve it:
+
+- **The strongest mover drowns the others.** Often the second person is not visible in any single second.
+- **Do not trust artificial mixtures** of recordings with one person each. Methods that won there lost on real measurements.
+- **Compare with the total motion in the building.** A method can look good just because it reacts when anything happens.
+
+## Checklist for another place
+
+1. Do at least five links stay connected to the same router for a whole day?
+2. Is the motion number clearly higher when somebody walks past than when nobody moves?
+3. Is the coherence well above 0.1 when somebody walks past?
+4. Does the unseen round beat the shuffled names by a wide margin?
+5. Does it still work the next day?
+
+If the answer to 2 or 3 is no, move or add devices. No model will repair it.
