@@ -53,6 +53,15 @@ A person changes the shape over the frequencies. A jump only moves a whole anten
 
 `Steady` in [`examples/sensing.py`](../examples/sensing.py) does this. The limits were tested on 20 MHz links with four antennas.
 
+**Where the jumps come from.** The numbers point to the gain of the receiver, not to the room. Take the level of one antenna in the
+record in dB, and subtract the signal strength of that antenna (byte 28 in the [record](csimon.md#record-format)). On 2.4 GHz the
+difference stays at fixed values, mostly 2.5 to 3 dB apart, and the same values come back for different clients. In a jump the level
+moves from one of these values to another while byte 28 stays the same. One 80 MHz link on 5 GHz showed no such steps in a long
+recording. This was found by comparing records. The code that sets the gain has not been read.
+
+The difference can also be used to remove the jumps. In two recordings of 90 s that was about as good as the four steps above, not
+better.
+
 ## Check each link before you go on
 
 A link can look busy and still measure nothing. The number from step 2 cannot tell movement from noise. Four checks help:

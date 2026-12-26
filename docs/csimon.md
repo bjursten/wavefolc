@@ -47,6 +47,8 @@ A record has 2048 bytes.
 
 - Byte 92 tells the bandwidth: 3 is 20 MHz, 15 is 80 MHz and 30 is 160 MHz. That is observed, not a specification, and so are
   bytes 20 and 28.
+- The level of the I/Q pairs does not always follow byte 28. On 2.4 GHz the difference moves in fixed steps, see
+  [Remove jumps in the antenna levels](method.md#remove-jumps-in-the-antenna-levels).
 - The pairs come in rows of four, one for each antenna of the router. That is an interpretation, based on how the phases
   behave within and between the columns.
 - There are 56 pairs on a 20 MHz channel (14 frequencies) and 480 at 160 MHz (120 frequencies).
