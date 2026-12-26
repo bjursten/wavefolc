@@ -90,7 +90,7 @@ The router's Wi-Fi chip has to give channel measurements (CSI), and the router h
 
 | Router chip | Status |
 |---|---|
-| Broadcom BCM43684, with OpenWrt and Linux's open `brcmfmac` driver | Tested. [Patch](patches/822-wifi-brcmfmac-bca-read-the-csi-monitor-ring.patch) and [guide](docs/csimon.md) are included |
+| Broadcom BCM43684, with OpenWrt and Linux's open `brcmfmac` driver | Tested. [Patch](patches/822-wifi-brcmfmac-bca-read-the-csi-monitor-ring.patch) and [guide](docs/csimon.md) are included. The patch is also [in the OpenWrt port](https://github.com/mlody1212/openwrt-archer-ax6000-11000/tree/main/ax6000/optional), as an option |
 | Other chips with open CSI tools, such as some from Qualcomm and MediaTek | Should fit, because the method only needs amplitudes. Nobody has tested them with it yet |
 
 No earlier use of the Broadcom chip's own monitor through an open driver has been found, so that part may be useful by itself.
@@ -102,6 +102,7 @@ No earlier use of the Broadcom chip's own monitor through an open driver has bee
 | **[docs/method.md](docs/method.md)** | The method step by step |
 | **[live/](live/)** | The whole method as a running program, with the 3D view |
 | **[examples/sensing.py](examples/sensing.py)** | Steps 2 to 4 for one person, in one small Python program |
+| **[examples/phase.py](examples/phase.py)** | How to use the phase from the Broadcom chip, for those who want to try more than amplitudes |
 | **[REPORT.md](REPORT.md)** | Method, results, limitations and references |
 | **[docs/csimon.md](docs/csimon.md)** | Reading the Broadcom chip: commands, record format and pitfalls |
 
@@ -111,7 +112,7 @@ No earlier use of the Broadcom chip's own monitor through an open driver has bee
 - **Try another router.** Give `Chain.step()` in [live/run.py](live/run.py) one second of amplitudes at a time.
 - **Find the person who sits still.** Several ways have been tried, and none of them held.
 
-Restarting the monitor with a full client list can take a radio down. Read the
+Starting the monitor with a full client list can take a radio down. Read the
 [pitfalls](docs/csimon.md#limits-and-pitfalls) first.
 
 ## Privacy

@@ -11,8 +11,9 @@ It has only been run on one Broadcom router. It should work with other hardware 
 - **A source of CSI.** For example `csimon` ([appendix A](csimon.md)), nexmon_csi, an ESP32, or an OpenWrt router with a
   MediaTek or Qualcomm chip and a CSI patch.
 - **Fixed links.** Each link is one device that stays in one place and has power all the time. The more of them, and the more
-  spread out, the better.
-- **A computer that is always on.** The model is small and uses 2-3 % of one core.
+  spread out, the better. A device does not have to be in use, because some keep answering in standby.
+- **A computer that is always on.** The model is small and uses 2-3 % of one core. A version with more rules also kept up on the router
+  itself, fed with saved measurements: 6-8 % of one of its four cores and up to 39 MB of memory. It has not been run live there.
 
 Leave out everything that moves or belongs to a person, such as phones, watches and laptops. One
 unreliable link can cost more than ten percentage points.
@@ -54,8 +55,12 @@ A person changes the shape over the frequencies. A jump only moves a whole anten
 
 ## Check each link before you go on
 
-A link can look busy and still measure nothing. The number from step 2 cannot tell movement from noise. Three checks help:
+A link can look busy and still measure nothing. The number from step 2 cannot tell movement from noise. Four checks help:
 
+- **Fixed states.** Some devices switch between two to four fixed shapes from one answer to the next, also when nothing moves. Mixed
+  together they can hide motion or look like it. Learn the shapes from another period, compare each record with the nearest one, and
+  treat each state as its own path. In one 90 s recording this raised the difference between quiet and lively seconds from 1 to 16 dB.
+  Whether it finds people better has not been shown.
 - **Coherence.** Movement is still there in the next record, a tenth of a second later. Noise is not. Take the correlation between
   each record and the next over five seconds. White noise gives 0.00, and below 0.1 the link counts as noise.
   `sensing.py links <file>` prints it, and how often the antenna levels jump.

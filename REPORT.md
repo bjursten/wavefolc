@@ -152,6 +152,10 @@ second figure 40 % of the time.
 | People sitting still | Could not be told from an empty room |
 | Breathing, at 10 records per second | No common peak in the spectrum |
 | Phase difference between antennas | Contrast 2.6, against 5 for amplitude |
+| The whole channel with its phase, each antenna corrected in time ([appendix A](docs/csimon.md#using-the-phase)) | Contrast 9.0, against 9.6 for averaged amplitudes. Same recording as table 1 |
+| Where along the path somebody moves, from the phase at 160 MHz | Motion was seen, but not where. A fixed echo that is blocked looks the same |
+| The direction to a device, from the phase between antennas | No better than with shuffled positions |
+| Walking speed, from one link measured 46 times a second instead of 10 | Did not follow the motion sensors better than chance. There were few events, so a weak effect could have been missed |
 | Small neural network trained on added-up recordings of one person | 74-77 % of the rooms in artificial mixtures of three people, against 33 % before. On real measurements it was worse: 0.63-0.72 against 0.82, where 0.5 is chance |
 | Splitting each second into a mixture of known rooms | False second figure 75 % of the time, against 28 % |
 | Slow changes over ten seconds instead of fast ones, for naming the room | 49 % of 10 s windows, against 84 % |
