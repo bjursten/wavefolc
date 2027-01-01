@@ -87,5 +87,10 @@ for all four antennas it was 1.5 times. Amplitudes alone gave 9.6 times, so the 
 - After a client has been away it may have to be added again.
 - About 10 records per second and client worked for ten clients at a time, with the other radio measuring too.
 - One client has been measured faster, at 10 ms: 90 questions a second, and 99.5 % of them were answered. At that rate the ring is full
-  after a third of a second. Several fast clients at the same time were not tested.
+  after a third of a second.
+- Several clients at the same time have also been measured faster. An interval of 21 ms gave about 45 records per second from each of them, and 9 ms
+  gave 94 to 100, except for one client with 86. No records were lost when the ring was read every 8 ms. At 21 ms every 16 ms is enough.
+  This was done with firmware where the check of which clients may be measured had been changed locally. The pace should not depend on that, but
+  several fast clients have not been tested with the original firmware.
+- Faster measuring takes time on the air. See [table 8](../REPORT.md#4-results) in the report.
 - Adding a client that is already in the list only changes its interval.

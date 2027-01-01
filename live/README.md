@@ -55,13 +55,14 @@ invented records in the chip's own format, from recording to live view.
 
 1. Draw your home in `house.json`. `stand` is where a figure stands in a room, and `seat` is where it sits down. Give a room a
    `seat` only if people sit still there, because figures are remembered much longer in those rooms.
-2. Get records from the router, about ten per second and device. For the Broadcom chip, see
+2. Get records from the router, about ten per second and device (thin them out if there are more). For the Broadcom chip, see
    [docs/csimon.md](../docs/csimon.md), then for example:
 
    ```
    ssh router 'while :; do dd if=/sys/class/net/phy0-ap0/device/csimon bs=65536 2>/dev/null; sleep 0.2; done' | python3 live/run.py record kitchen 1
    ```
-3. Record every room, and `nobody`, in at least two rounds. Leave some hours between the rounds. Move around all the time in
+3. Record every room, and `nobody`, in at least two rounds, on different days. Rooms learned on a single day are
+   recognised less well on another. Move around all the time in
    each room, and have nobody else walking about.
 4. Pipe the same stream into `run.py live`. It first prints how often it was right in a round it had not seen. If that is not far
    above chance, move or add devices. No tracker will repair it.

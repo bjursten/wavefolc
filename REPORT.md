@@ -1,6 +1,6 @@
 # Wavefolc: a method for seeing where people move, with a Wi-Fi router
 
-Technical report, December 2026. Not peer reviewed.
+Technical report, December 2026, revised January 2027. Not peer reviewed.
 
 ## Abstract
 
@@ -10,14 +10,17 @@ sensor, and the devices that are already there are the other ends. The method fi
 room looks like across all links, and follows one to five people over time. It takes plain amplitudes and is not tied to one chip.
 
 In tests, a moving person raises the measured variation about ten times on a good link. With one person moving, the right room was named
-in 77 % of 5-second windows in a round the model had not seen (chance 11 %), and in 89 % without one unreliable link. With several people
-moving, and help from ordinary motion sensors, the right room was found for 26 of 43 test positions. About 19 would be luck. People sitting still could not be
-told from an empty room, and breathing was not found. When it was quiet the method first showed motion 52 % of the time. The cause was
-sudden jumps in the level of single receive antennas, and when they were removed 0.6 % was left.
+in 77 % of 5-second windows in a round the model had not seen (chance 11 %), and in 89 % without one unreliable link. Both rounds were made on
+the same day. In a smaller test the model was right in 68 % of 3-second windows when it had learned on the same day, 47 % when it had learned
+on one other day and 65 % on two others (chance 17 %). With several people moving, and help from ordinary motion sensors, the right room
+was found for 26 of 43 test positions. About 19 would be luck. People sitting still could not be told from an empty room, and breathing
+was not found. When it was quiet the method first showed motion 52 % of the time. The cause was
+sudden jumps in the level of single receive antennas, and when they were removed 0.6 % was left. Weak movement was measured much more reliably
+with about 50 records per second than with 10.
 
 The measurements came from the channel monitor in a Broadcom BCM43684 chip, `csimon`, read through Linux's open `brcmfmac` driver with
-unmodified firmware. The only earlier uses of it that have been found go through Broadcom's closed driver. The evaluation is
-small, and nobody has reproduced it yet.
+unmodified firmware, except in the test of faster measuring. The only earlier uses of it that have been found go through Broadcom's closed
+driver. The evaluation is small, and nobody has reproduced it yet.
 
 ## 1. Introduction
 
@@ -107,7 +110,8 @@ published header `bcm_csimon.h` (ISC licence). No code was copied. Commands and 
 
 ### 3.3 Setup
 
-- A router with the BCM43684 chip, firmware 17.10.188.75, about 10 records per second and device.
+- A router with the BCM43684 chip, firmware 17.10.188.75, about 10 records per second and device. Table 8 is the exception. It used faster
+  measuring, and firmware where the check of which clients may be measured had been changed locally.
 - Ordinary Wi-Fi devices that stay in one place as the other ends. No Wi-Fi hardware was added for the measurements. One link was
   unreliable, so results are given with and without it.
 - Portable devices are kept out of the room model, because they move.
@@ -121,7 +125,7 @@ published header `bcm_csimon.h` (ISC licence). No code was copied. Commands and 
 | Amplitude per frequency | 0.048 | 0.24 | 5 |
 | Averaged over neighbouring frequencies | 0.012 | 0.12 | 10 |
 
-*Table 2. Which room, one person.*
+*Table 2. Which room, one person. Both rounds were made on the same day.*
 
 | Test | Result | Compare with |
 |---|---|---|
@@ -133,7 +137,7 @@ published header `bcm_csimon.h` (ISC licence). No code was copied. Commands and 
 The unreliable link was left out after the first result was known. Removing any other single link changed the result to between 63 and
 80 %. The first row was computed by the original program and again by the
 separate rewrite in [`examples/sensing.py`](examples/sensing.py), with the same result. The
-rounds are not fully independent. The agreement with independent motion sensors varied a lot.
+rounds are not fully independent. The agreement with independent motion sensors varied a lot. Table 7 shows what happens on another day.
 
 *Table 3. Several people, with motion sensors helping the tracker.*
 
@@ -160,6 +164,7 @@ second figure 40 % of the time.
 | Splitting each second into a mixture of known rooms | False second figure 75 % of the time, against 28 % |
 | Slow changes over ten seconds instead of fast ones, for naming the room | 49 % of 10 s windows, against 84 % |
 | Correlation between neighbouring records [15], for detecting that somebody walks | 0.82 alone and 0.90 combined, against 0.91 for the usual motion value (best link, 0.5 is chance) |
+| One or two people moving, from whether all links rise and fall together, at 98 records per second | An artificial second person did not change the measure: 0.36 with, 0.37 without |
 
 *Table 5. How much of the time a link showed only its own noise (5 s windows, coherence below 0.1).*
 
@@ -190,6 +195,45 @@ from 26 to 16 of 43.
 
 The correction uses only earlier records, and the room model was not trained again. Tables 1 to 5 were made before it was added.
 
+*Table 7. Which room, one person, learned on the same day or on other days. Share of 3 s windows, chance 17 %.*
+
+| Learned from | Right room |
+|---|---|
+| One round on the same day | 68 % |
+| One round on another day | 47 % |
+| Two rounds on two other days | 65 % |
+| All three | 75 % |
+
+This is a separate test with fewer rooms and links than table 2, and only rooms that were recorded every time. The model is simpler: the nearest
+average pattern. The numbers should therefore be compared with each other and not with table 2. They are means over two test rounds. Single
+combinations gave 40 to 58 % for one other day, and 60 and 69 % for two. The day was not the only difference: the person walked around in the test
+rounds and in the round from the same day, but stood in one place and waved in the rounds from other days. A part of the drop may come from that.
+
+In two other test rounds other people were in the building too. There, learning from three rounds instead of one hardly helped: 46 % against
+44 %, and 44 % against 39 %.
+
+Part of the difference between two days is a shift that is the same in all rooms. When it was removed with the help of the right answers, the result
+rose from 43 to 53 % over all pairs of days. None of the ways that were tried to find the shift without the answers worked.
+
+*Table 8. How reliable the motion value is at different rates. The same 1170 seconds and links, thinned out from the fastest rate. Rank
+correlation between the motion in two random halves of the links.*
+
+| Records per second and link | All seconds | The calmer half |
+|---|---|---|
+| 10 | 0.77 | 0.28 |
+| 20 | 0.78 | 0.36 |
+| 49 | 0.82 | 0.59 |
+| 98 | 0.85 | 0.64 |
+
+The motion value is here the power between 1 and 5 Hz in two seconds. At 49 and 98 records per second the noise can be measured separately, above
+16 and 30 Hz, and subtracted. That gives a part of the gain: without it the calmer half has 0.52 and 0.60. The price is time on the air. A
+20 MHz channel was busy 39 % of the time at 10 records per second, 48 % at 45 and 64 % at 100. That includes all other traffic, and it depends on how
+many devices are measured.
+
+**More records have not been shown to name the room better.** When noise was added to recordings at 10 per second, four times the noise made no
+difference, and sixteen times lowered the share of right places from 83 to 75 %. That test learned and tested within the same round. It suggests
+that noise is not what limits the room model.
+
 ## 5. Discussion
 
 - **A link senses a zone, not a room.** It also reacts through interior walls. "The room where the device stands" is the wrong
@@ -205,15 +249,21 @@ The correction uses only earlier records, and the room model was not trained aga
 - **Test with nobody moving.** False motion like that in table 6 does not show in a test where people walk about.
 - **Electronics can look like breathing.** The jumps on one link had a rhythm of exactly 0.2500 Hz, close to a person's breathing at
   rest. The peak was as narrow as a 15-minute window allows. Breathing drifts.
+- **Learn on several days.** The pattern of a room is partly the same from day to day, and partly not. In table 7 a second day made up for most
+  of the loss.
 - **Unknown rooms are a trap.** A room that has not been learned is shown as another room, often with high confidence.
 
 ## 6. Limitations
 
-- The tests are few and made with one router, so the numbers may be quite different elsewhere.
+- The tests are few and made with one type of router, so the numbers may be quite different elsewhere.
+- Table 2 was learned and tested on the same day. Table 7 shows that another day is harder, but that test is small.
+- In table 8 nobody knows how much movement there really was. Agreement between the links shows less noise, not a right answer.
 - Some thresholds were chosen on the same data as they were tested on.
 - In table 3 the motion sensors help the tracker, so the numbers do not describe Wi-Fi alone.
 - In table 6 motion sensors decide what is quiet, and they can miss somebody. The limits were set on the same data. The correction was only
-  tested on 20 MHz links, and what makes the antenna levels jump has not been found.
+  tested on 20 MHz links. The jumps probably come from the gain of the receiver
+  ([docs/method.md](docs/method.md#remove-jumps-in-the-antenna-levels)). That is a conclusion from the records, and the code that sets the gain has
+  not been read.
 - **The monitor can take a radio down.** Stopping and starting it with a full client list can do that. See the pitfalls in
   [appendix A](docs/csimon.md).
 - Tested on one firmware version only.
@@ -227,8 +277,9 @@ present, so none are published.
 ## 8. Conclusion
 
 A Wi-Fi router and ordinary devices were enough to go the whole way from radio waves to people in a 3D house. In the tests the method saw
-motion and named the room of a single person most of the time. For several people it is a hint, not a sensor to rely on, and somebody who
-sits still is not found. The next thing to learn is how well it works in other buildings and with other chips.
+motion and named the room of a single person most of the time, when it had learned the rooms on the same day or on several other days. For several
+people it is a hint, not a sensor to rely on, and somebody who sits still is not found. The next thing to learn is how well it works in
+other buildings and with other chips.
 
 ## Availability
 

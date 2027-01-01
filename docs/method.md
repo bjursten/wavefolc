@@ -1,10 +1,10 @@
 # The method, for any hardware
 
 This describes how to go from Wi-Fi channel measurements to "somebody is moving in that room". Only the reading is tied to
-Broadcom. The rest works on any source that gives amplitudes per frequency, for several links, about ten times a second.
+Broadcom. The rest works on any source that gives amplitudes per frequency, for several links, about ten times a second or more.
 [`examples/sensing.py`](../examples/sensing.py) contains steps 2 to 6 in less than 200 lines of Python.
 
-It has only been run on one Broadcom router. It should work with other hardware too, but nobody has tested that yet.
+It has only been run on one Broadcom chip. It should work with other hardware too, but nobody has tested that yet.
 
 ## What you need
 
@@ -22,6 +22,14 @@ unreliable link can cost more than ten percentage points.
 
 Take about ten measurements per second and link. Store amplitudes as `[record, frequency, antenna]`. Never mix bandwidths: a
 device that changes from 80 to 160 MHz is a new link.
+
+**Is it worth measuring more often?** For weak movement, yes. In tests the links agreed much better about weak movement at 49 records per second
+than at 10, and 98 gave only a little more ([table 8](../REPORT.md#4-results)). It has not been shown to name the room better or to
+tell two people from one, and it takes time on the air from everything else on the channel.
+
+To use it, take the power of the movement between 1 and 5 Hz over two seconds, and subtract the power above 16 Hz, which is noise. Space the records
+by the time in each record, because they do not come evenly. This is not in the programs here, which expect about ten records per second. Thin
+out faster measurements before you give them to the programs.
 
 ## Step 2: motion on one link
 
@@ -102,7 +110,9 @@ in one long row. A link that is silent is given its average.
 ## Step 4: learn the rooms
 
 1. Walk around in one room for 25 seconds while you record. Do the same in every room, and once with nobody moving.
-2. **Do the whole round twice.** Take the second round in the opposite order.
+2. **Do the whole round at least twice, on different days.** Take the second round in the opposite order. The pattern of a room is not quite the
+   same from day to day. In one test a model that had learned on one other day was right 47 % of the time, and one that had learned on
+   two other days 65 % ([table 7](../REPORT.md#4-results)).
 3. Everybody else should sit still, or preferably be somewhere else.
 4. Train a linear discriminant with a shrunk covariance. There are few recordings and many values, so a bigger model learns the
    recording and not the room.
@@ -110,8 +120,8 @@ in one long row. A link that is silent is given its average.
 
 ## Step 5: test it honestly
 
-- **Learn from one round and test on the other.** Seconds from the same recording are almost copies of each other. Mixing them
-  between training and test gives a very good number that means nothing.
+- **Learn from one round and test on the other, preferably from another day.** Seconds from the same recording are almost copies of each
+  other. Mixing them between training and test gives a very good number that means nothing.
 - **Shuffle the room names and run the test again.** That is what the method gives when there is nothing to learn.
 - **Test on another day, with other people moving.** Expect a much lower number.
 - **Use an independent witness.** A cheap motion sensor in one room is enough. Compare with random times, not only with chance.
@@ -142,9 +152,10 @@ This is the weak part. The rules, in code in [`live/tracker.py`](../live/tracker
 - Ordinary motion sensors help a lot where they exist. A sensor that switches on puts somebody there, and a silent one empties
   the room.
 
-Three things to know before you try to improve it:
+Four things to know before you try to improve it:
 
 - **The strongest mover drowns the others.** Often the second person is not visible in any single second.
+- **Measuring more often is not enough.** At 98 records per second, an artificial second person still could not be seen.
 - **Do not trust artificial mixtures** of recordings with one person each. Methods that won there lost on real measurements.
 - **Compare with the total motion in the building.** A method can look good just because it reacts when anything happens.
 
