@@ -48,7 +48,7 @@ A record has 2048 bytes.
 | 96 | I/Q pairs, little-endian int16 |
 
 - Byte 92 tells the bandwidth: 3 is 20 MHz, 15 is 80 MHz and 30 is 160 MHz. That is observed, not a specification, and so are
-  bytes 20, 28, 68 and 69.
+  bytes 20, 28, 68 and 69. [`examples/gain.py`](../examples/gain.py) uses the last two to keep the gain steps apart from movement.
 - The level of the I/Q pairs does not always follow byte 28. On 2.4 GHz the difference moves in fixed steps, see
   [Remove jumps in the antenna levels](method.md#remove-jumps-in-the-antenna-levels).
 - The pairs come in rows of four, one for each antenna of the router. That is an interpretation, based on how the phases
@@ -76,14 +76,15 @@ The method only needs amplitudes. Anybody who wants the phase has to put three t
 
 On one 160 MHz recording somebody who moved changed the corrected channel 9.0 times as much as at rest. With one common correction
 for all four antennas it was 1.5 times. Amplitudes alone gave 9.6 times, so the phase does not make motion easier to see.
-What it adds is the [direction](method.md#which-way-from-the-phase).
+What it adds is the [direction](method.md#which-way-from-the-phase), the speed, and the [16 paths](method.md#16-paths-instead-of-4).
 
 ## Limits and pitfalls
 
 - At most ten clients per radio. The limit is a table in the firmware. The eleventh is refused, and the driver only reports a
   general firmware error. A client that disconnects keeps its place.
 - More clients can take turns: remove one and add another while the monitor runs. Each of them is then measured part of the time.
-- Only clients associated to this router can be measured.
+- Only clients associated to this router can be measured. Another router is not one of them. In the tests where
+  [routers measured each other](../REPORT.md#two-routers-that-check-each-other) the check had been changed locally in the firmware.
 - **Stopping and then starting the monitor with a full client list can take a radio down.** It comes back by itself, but all
   clients have to reconnect. Start with an empty list and add the clients afterwards, or leave the monitor running. The firmware seems
   to look up every client in the list when it starts, without checking that it is still there.

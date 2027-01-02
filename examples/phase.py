@@ -29,14 +29,15 @@ def tones(blocks):
 
 
 def read(path, times=False):
-    """-> tones, channel[record, tone, antenna], and with times the seconds of each record. Only the most common bandwidth."""
+    """-> tones, channel[record, tone, antenna], and with times the seconds of each record: from the first one, or with times='chip' by the
+    clock that all clients of one radio share. Only the most common bandwidth."""
     raw = np.fromfile(path, np.uint8)
     raw = raw[:len(raw) // 2048 * 2048].reshape(-1, 2048)
     width = np.bincount(raw[:, 92]).argmax()
     tone = tones({3: 1, 15: 4, 30: 8}[int(width)])
     raw = raw[raw[:, 92] == width]
     clock = raw[:, 20:24].copy().view('<u4')[:, 0].astype(np.int64)
-    clock = np.cumsum(np.r_[0, (np.diff(clock) + 2 ** 31) % 2 ** 32 - 2 ** 31]) / 1e6        # it wraps after 71 minutes
+    clock = np.cumsum(np.r_[clock[0] if times == 'chip' else 0, (np.diff(clock) + 2 ** 31) % 2 ** 32 - 2 ** 31]) / 1e6       # it wraps after 71 minutes
     iq = raw[:, 96:96 + 16 * len(tone)].copy().view('<i2').reshape(-1, len(tone), 4, 2).astype(float)
     h = iq[..., 0] + 1j * iq[..., 1]
     heard = (h != 0).any(1)                                         # an antenna can be silent for a while

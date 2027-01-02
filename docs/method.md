@@ -1,8 +1,9 @@
 # The method, for any hardware
 
-This describes how to go from Wi-Fi channel measurements to "somebody is moving in that room". Only the reading is tied to
-Broadcom. The rest works on any source that gives amplitudes per frequency, for several links, about ten times a second or more.
-[`examples/sensing.py`](../examples/sensing.py) contains steps 2 to 6 in less than 200 lines of Python.
+This describes how to go from Wi-Fi channel measurements to "somebody is moving in that room", and then what else the same measurements can be used
+for. Only the reading is tied to Broadcom. Steps 1 to 7 work on any source that gives amplitudes per frequency, for several links, about ten times a second or
+more. [`examples/sensing.py`](../examples/sensing.py) contains steps 2 to 6 in less than 200 lines of Python. [The other
+parts](#more-than-rooms) need the phase, more records or a second router.
 
 It has only been run on one Broadcom chip. It should work with other hardware too, but nobody has tested that yet.
 
@@ -72,7 +73,8 @@ format](csimon.md#record-format)). They changed in 20 to 40 % of the records, an
 differently. Step 2 takes that for motion as well. Learn how the records with each step differ from the mean of their second, over the last
 minute, and subtract it. When it was quiet that lowered the motion value by 44 % on average. In a first version it was about a third, and the
 same calculation with the steps shuffled gave 0.1 %. Links that were calm already gained nothing. Strong movement was seen just as well without
-it, so the gain is in the weak links. Whether the rooms get better has not been tested, and it is not in the programs here.
+it, so the gain is in the weak links. [`examples/gain.py`](../examples/gain.py) does it. Whether the rooms get
+better has not been tested, and it is not in the live program.
 
 The difference can also be used to remove the jumps. In two recordings of 90 s that was about as good as the four steps above, not
 better.
@@ -186,6 +188,55 @@ Four things to know before you try to improve it:
 - **Measuring more often is not enough.** At 98 records per second, an artificial second person still could not be seen.
 - **Do not trust artificial mixtures** of recordings with one person each. Methods that won there lost on real measurements.
 - **Compare with the total motion in the building.** A method can look good just because it reacts when anything happens.
+
+## More than rooms
+
+Each of these is a program of its own. None of them has made the rooms better so far.
+
+### How fast, and two routers that check each other
+
+The [direction](#which-way-from-the-phase) tells whether the detour over a person gets shorter or longer. The mean frequency of the moving echo, with its sign,
+times the wavelength tells how fast: 1 Hz is 5.8 cm/s at 5.2 GHz. It is a lower limit. An echo that looks like the still one is partly taken away together with it,
+and in a simulation about two thirds of the speed was left.
+
+To know how good it is, let two routers measure each other at the same time:
+
+1. Measure both directions, at least 30 records per second.
+2. Put the two clocks together from *when* there is movement. That says nothing about the direction, so the test stays fair.
+3. Compare the sign and the speed second by second, where both see clear movement.
+4. Do the same with one of them shifted in time. That is what luck gives.
+
+The path is the same, but the receivers, noise and clocks are not. What they agree on happened in the room. A wrong clock would give opposite signs.
+
+### 16 paths instead of 4
+
+This needs a sender with four antennas and a channel of 80 MHz. 802.11 shifts the same signal by 0, -50, -100 and -150 ns on the four antennas, so every echo
+arrives four times. Describe what each receive antenna hears as a sum of 16 pieces, four delays for each send antenna, and solve for them with least squares. The
+first copy comes from the **last** antenna.
+
+Before the seconds can be compared, each of them has to be laid on the same still echo, in time and phase for each antenna. Otherwise the delays move from second
+to second. Check the split with the other direction: path *i* to *j* has to change like *j* to *i*.
+
+Do not read a distance from the delays. One step is 3.75 m of path, and a person gives many echoes at once. [`examples/paths.py`](../examples/paths.py) does
+all of this.
+
+### Breathing
+
+1. Take three minutes of records, evenly spaced.
+2. Take the receiver's own gain away. Divide the amplitudes by the mean of their antenna, or use the angle between two antennas. Which one is best depends on the
+   receiver.
+3. Take the spectrum from 12 to 28 breaths a minute on a log scale, and subtract its own smooth slope. Breathing is a narrow peak above it.
+4. Compare with the same link when nobody is there.
+5. Follow the rate from minute to minute. It may glide, not jump.
+6. Believe it only when links to two different devices give the same rate.
+
+[`examples/breathing.py`](../examples/breathing.py) does this. It is not a medical device.
+
+### Hum from the mains
+
+Take the levels of the antennas against each other, remove what changes slowly, and look for the strongest frequency close to 50 and 100 Hz (or 60 and 120) in
+every minute. Use the time in each record. Evenly spaced records could not tell tones that fast apart. Add up several links of the same radio, and follow the
+curve that does not jump. [`examples/hum.py`](../examples/hum.py) does this.
 
 ## Checklist for another place
 

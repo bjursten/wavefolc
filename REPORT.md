@@ -1,4 +1,4 @@
-# Wavefolc: a method for seeing where people move, with a Wi-Fi router
+# Wavefolc: what an ordinary Wi-Fi router can sense of the people around it
 
 Technical report, December 2026, revised January 2027. Not peer reviewed.
 
@@ -7,7 +7,8 @@ Technical report, December 2026, revised January 2027. Not peer reviewed.
 Somebody who moves changes the radio channel between a Wi-Fi router and the devices around it. This report describes Wavefolc, a whole
 method with the router at the centre: from what the router measures to people in the rooms of a house, live and in 3D. The router is the
 sensor, and the devices that are already there are the other ends. The method finds the motion on each link, learns what movement in each
-room looks like across all links, and follows one to five people over time. It takes plain amplitudes and is not tied to one chip.
+room looks like across all links, and follows one to five people over time. It takes plain amplitudes and is not tied to one chip. The report also describes
+what else the same measurements hold: the direction and speed of movement, breathing, the hum of the mains and the steps of the receiver.
 
 In tests, a moving person raises the measured variation about ten times on a good link. With one person moving, the right room was named
 in 77 % of 5-second windows in a round the model had not seen (chance 11 %), and in 89 % without one unreliable link. Both rounds were made on
@@ -17,10 +18,12 @@ was found for 26 of 43 test positions. About 19 would be luck. People sitting st
 breathing was heard now and then, too seldom to be of use. When it was quiet the method first showed motion 52 % of the time. The cause was
 sudden jumps in the level of single receive antennas, and when they were removed 0.6 % was left. Weak movement was measured much more reliably
 with about 50 records per second than with 10. From the phase it was also possible to tell which way somebody walked, in 9 of 9 walks with a known
-direction, but that has not made the rooms or the number of people better.
+direction, but that has not made the rooms or the number of people better. Two routers that measured each other agreed on whether an echo came closer in
+all of 1708 seconds with clear movement, which gives a measure of the error without anything to compare with. Replies between routers could be split into
+16 paths instead of 4, and the split held in both directions on the strong links. The distance and the direction to a person could not be found from them.
 
 The measurements came from the channel monitor in a Broadcom BCM43684 chip, `csimon`, read through Linux's open `brcmfmac` driver with unmodified
-firmware, except in the tests of faster measuring and of direction. The only earlier uses of it that have been found go through Broadcom's closed
+firmware, except in the tests of faster measuring, of direction and of routers that measure each other. The only earlier uses of it that have been found go through Broadcom's closed
 driver. The evaluation is small, and nobody has reproduced it yet.
 
 ## 1. Introduction
@@ -37,6 +40,8 @@ This report contributes:
 3. **An evaluation on real measurements**, including what did not work (sections 4 and 5).
 4. **An open way to read a chip** that has only been found used through closed software before (section 3.2 and
    [appendix A](docs/csimon.md)).
+5. **More than rooms:** direction, speed, breathing, the hum of the mains, and [two routers that check each other](#two-routers-that-check-each-other)
+   over [16 paths](#sixteen-paths-instead-of-four), each with a small program and its own controls.
 
 ### Is it new?
 
@@ -48,6 +53,9 @@ Section 2 lists the closest ones. That search was less thorough than the one for
 GitHub (code, repositories, issues and commits), GitLab, the OpenWrt thread on open Broadcom drivers, research databases, and the web in
 English and Chinese. The timeline points the same way: the open driver learned to run this chip in the OpenWrt port by mlody1212 [7],
 whose source was published on 16 December 2026.
+
+**Splitting replies and letting two routers check each other.** A few short searches found nobody who splits ordinary replies by their antenna delays to follow
+movement, or who checks such a split from both ends. The idea of using the delays is older (section 2).
 
 Not finding something does not prove that it does not exist. If you know of earlier work, please open an issue, and the report will be
 corrected.
@@ -71,6 +79,10 @@ in 2021 [2], and BE-CSI on Wi-Fi 7 access points in 2026 [3].
 in 11 offices and apartments [10]. A commercial system on millions of routers handles several people by which device is
 nearest [11]. CSI-Bench is an open data set from real homes that includes room-level localisation [12]. mesh-radar-wifi [13]
 and Wisp [14] show rooms on a floor plan with ESP32 boards.
+
+**The delays between the antennas of a sender.** 802.11 tells a sender with several antennas to send the same signal from each of them with a small shift in
+time. A patent with priority from 2016 uses that known delay to find the direction from a sender to a receiver, in order to locate the receiver [19]. Only the
+summary has been read. A paper from 2026 treats the shifts as a disturbance that has to be handled when channels are measured [20].
 
 ## 3. Method
 
@@ -112,7 +124,8 @@ published header `bcm_csimon.h` (ISC licence). No code was copied. Commands and 
 ### 3.3 Setup
 
 - A router with the BCM43684 chip, firmware 17.10.188.75, about 10 records per second and device. Tables 8 and 9 are the exceptions. They used faster
-  measuring, and firmware where the check of which clients may be measured had been changed locally. Table 9 used routers of the same type together.
+  measuring, and firmware where the check of which clients may be measured had been changed locally. Table 9 used routers of the same type together. In tables
+  11 and 12 routers of the same type measured each other, with the same change. An unchanged chip only measures its own clients. The change is not published.
 - Ordinary Wi-Fi devices that stay in one place as the other ends. No Wi-Fi hardware was added for the measurements. One link was
   unreliable, so results are given with and without it.
 - Portable devices are kept out of the room model, because they move.
@@ -161,6 +174,11 @@ second figure 40 % of the time.
 | Where along the path somebody moves, from the phase at 160 MHz | Motion was seen, but not where. A fixed echo that is blocked looks the same |
 | The direction to a device, from the phase between antennas | No better than with shuffled positions |
 | Giving the tracker the direction somebody walks (table 9) | Slightly better predictions, no better rooms, more figures |
+| The distance to a person, from how late the echo is at 80 MHz | The two directions between two routers hardly agreed: 0.21, and at most 0.14 when shifted in time. On other links no better than shifted |
+| Smoothing that distance with the speed, as satellite navigation does | 0.14 to 0.25, against up to 0.50 when shifted in time |
+| The direction to a person, from the phases of the 16 paths (table 12) | Two links that end in the same router should see the echo in the same direction there. Correlation 0.03 to 0.07, no better than shifted |
+| The same walking speed seen by different routers | Rank correlation 0.27 at best, and -0.02 at worst |
+| One or two people, from whole echoes added together | 0.68 to 0.70 on artificial pairs, where 0.5 is chance. Just under the limit that was set before |
 | Walking speed, from one link measured 46 times a second instead of 10 | Did not follow the motion sensors better than chance. There were few events, so a weak effect could have been missed |
 | Small neural network trained on added-up recordings of one person | 74-77 % of the rooms in artificial mixtures of three people, against 33 % before. On real measurements it was worse: 0.63-0.72 against 0.82, where 0.5 is chance |
 | Splitting each second into a mixture of known rooms | False second figure 75 % of the time, against 28 % |
@@ -257,6 +275,66 @@ predicted what the links would show 2, 4 and 6 seconds later slightly better (0.
 worse when the direction was reversed. But the right room was the most likely one within 3 seconds in 13 of 16 cases, against 16 of 16 without
 that model, and more figures were shown. The model assumed one person, which may be the reason.
 
+### Two routers that check each other
+
+When two routers measure each other, the radio takes the same path in both directions. The receivers, their noise, their gain and their clocks are separate. If
+both see the same change, it happened on the path and not in one of them. An error in the clocks would even give opposite signs. That makes it possible to
+measure the error without cameras, motion sensors or anybody who tells what was right.
+
+*Table 11. What the two directions agree on, at about 45 records per second. Only seconds with clear movement: the strongest 30 % in both directions, and a clear
+direction in both. The last row uses all seconds. The limits for the first, third and fourth row were written down before they were calculated.*
+
+| Question | Result | Compare with |
+|---|---|---|
+| Does the detour get shorter or longer? 80 MHz, 5 GHz | The same answer in all of 1708 seconds | About 50 % when shifted in time. 84 % between different links |
+| The same at 20 MHz, 2.4 GHz | 98 % of 417 seconds | |
+| How fast, in m/s: correlation | 0.99 on the best links, 0.79 on the weakest, where the limit was 0.9 | |
+| How fast: difference between the two (median) | 0.016 to 0.027 m/s. 0.06 m/s at 2.4 GHz | |
+| Do they also agree in the calmest tenth of the time? | Correlation 0.27 to 0.59 | At most 0.17 when shifted in time |
+
+- **Different links agree as well, but less.** Two links that do not share a path gave the same sign in 84 % of the seconds, because both see the same person. The last
+  16 % is what sharing the path adds.
+- **This is agreement, not truth.** It shows how alike two measurements are. The speed is how fast the detour changes, not how fast somebody walks.
+  In a simulation it came out at about two thirds of the true value, because an echo that looks like the still one is partly taken away with it.
+- **It can be a motion detector that needs no training.** Movement is when both directions have agreed for the last five seconds. The limit is set by the
+  same calculation with one of them shifted in time. It reacted nearly every time a motion sensor did, in one
+  short test. False alarms in a still building have not been measured, so it is not known how good it is.
+- **A slow rhythm was sometimes heard in both directions** when it was calm, 5 to 9 times a minute and broad. That is not breathing.
+- **Following a person with only the links between routers did not hold.** It beat its limit, but worked just as well with the speed reversed, and the best fixed point did
+  better. A shift in time is therefore not enough as a control. What is claimed to help has to be reversed too.
+
+[`examples/paths.py`](examples/paths.py) is a separate rewrite. On a part of another recording it gave the same sign in all of 187 clear seconds (51 % when shifted in
+time), and a median difference of 0.041 m/s.
+
+### Sixteen paths instead of four
+
+A router sends an ordinary reply from all four antennas, and 802.11 shifts them by 0, 50, 100 and 150 ns so that they do not cancel each other. Every echo therefore
+comes four times, 50 ns apart. In a building most echoes come within less than 50 ns, so at 80 MHz the copies can be told apart. Each of the four receiving
+antennas then has one channel for each of the four sending antennas.
+
+The check needs nothing to compare with. The path from antenna *i* to antenna *j* is the same as the path from *j* to *i* the other way. So if the split is real, the
+echo has to be spread over the 16 paths in the same way in both directions, second by second, with the indices swapped.
+
+*Table 12. Rank correlation between the two directions, for how a moving echo is spread over the 16 paths.*
+
+| Link | The same path | Other paths | Shifted in time, at most |
+|---|---|---|---|
+| Strong links | 0.28 to 0.37 | 0.07 | 0.08 |
+| The weakest link | 0.08 | 0.03 | 0.09 |
+
+- **The order is reversed.** The first try failed, because the first copy was taken to be from the first antenna. The shifts in 802.11 are negative, so the
+  first copy comes from the last antenna. That was written down as a prediction, and the reversed order was then the best of all 24 on every link and in both
+  halves of the time.
+- **The phases are real as well.** How the phase lies between the antennas agreed in the two directions: 0.18 to 0.48 on the strong links, against at most 0.07 to 0.13
+  when shifted in time. The weakest link gave nothing.
+- **It varies.** In other parts of the recordings the strongest link gave between 0.16 and 0.37, always well above the other paths.
+
+**An echo sounder it is not.** An artificial echo that was added to real measurements was found within 0.1 ns. But a person gives many echoes at once, and one step at
+80 MHz is 3.75 m of path. The distance to a person could not be read (table 4). Nor could the direction: in half of the seconds the strongest direction
+held no more than 50 to 71 % of the echo. A single direction would have given nearly all of it.
+
+What is left is four times as many numbers that are known to be real. Whether they make the rooms better has not been tested.
+
 ### Breathing
 
 The first try used short recordings and found nothing (table 4). It takes about three minutes of data, and a comparison with the same link when
@@ -268,9 +346,10 @@ nobody is in the building. With that, two links to the same router now and then 
 - Nobody counted the breaths, so it has not been proved that it was breathing.
 - Several devices have an electronic rhythm of their own in the same range. Two different devices therefore have to agree.
 - With that rule the program was sure in only 2 % of the minutes in the latest run, with people in the building. It cannot tell who it is or in which
-  room, so it is not used for the figures and is not among the programs here.
+  room, so it is not used for the figures. The calculation is in [`examples/breathing.py`](examples/breathing.py).
 
 The calculation was also tested against a known rate, in public recordings of a breathing manikin between two other routers [16].
+[`examples/breathing_test.py`](examples/breathing_test.py) repeats that test.
 
 *Table 10. Breathing of the manikin, one minute of data, 12 to 28 breaths a minute. Right means within one breath. Guessing gives about 2 of 17.*
 
@@ -299,7 +378,17 @@ records per second, because the records are unevenly spaced and each one has its
 - **It does not help to find people so far.** Taking the hum away lowered the resting level by 0.4 %, and movement was seen just as well with it.
   Whether somebody who sits still changes it has not been tested.
 
+[`examples/hum.py`](examples/hum.py) finds the curve. One link is often too weak. With many links for each of them, two routers gave curves with correlation 0.75.
+
 A short search found no earlier report of the wander of the mains being read from Wi-Fi channel measurements.
+
+### The receiver's own steps
+
+The gain of the receiver goes up and down in steps many times a second, and every step colours the antennas and the frequencies a little differently. That looks
+like weak movement. Two bytes in the header of each record seem to tell which step was used. When the colour of each step was learned and taken away, the resting
+level fell by 44 % on average. Links that were calm already gained nothing, and strong movement was seen just as well without it. In a first version the fall was about a
+third, and with the steps shuffled 0.1 %. [`examples/gain.py`](examples/gain.py) does this, and [docs/method.md](docs/method.md#remove-jumps-in-the-antenna-levels) has the
+details. Whether the rooms get better has not been tested.
 
 ## 5. Discussion
 
@@ -318,6 +407,8 @@ A short search found no earlier report of the wander of the mains being read fro
   rest. The peak was as narrow as a 15-minute window allows. Breathing drifts.
 - **Learn on several days.** The pattern of a room is partly the same from day to day, and partly not. In table 7 a second day made up for most
   of the loss.
+- **Let the path be its own witness.** Most controls here needed a motion sensor, an empty building or a shift in time. Two routers in both directions need none of
+  them, and they tell noise from movement second by second.
 - **Unknown rooms are a trap.** A room that has not been learned is shown as another room, often with high confidence.
 
 ## 6. Limitations
@@ -328,6 +419,7 @@ A short search found no earlier report of the wander of the mains being read fro
 - Some thresholds were chosen on the same data as they were tested on.
 - In table 3 the motion sensors help the tracker, so the numbers do not describe Wi-Fi alone.
 - Table 9 has nine walks with a known direction. It has not been tested with several people walking at the same time.
+- Tables 11 and 12 come from short recordings close to each other in time, and the row for 2.4 GHz from a single link. The firmware had been changed so that routers could be measured.
 - The breathing heard with the Broadcom chip has no counted breaths to compare with. Table 10 is a manikin and other routers.
 - The hum has been compared with the grid in a few recordings only, close to each other in time.
 - In table 6 motion sensors decide what is quiet, and they can miss somebody. The limits were set on the same data. The correction was only
@@ -349,13 +441,14 @@ of the mains is used to find out when they were made [18], and the same may be p
 
 A Wi-Fi router and ordinary devices were enough to go the whole way from radio waves to people in a 3D house. In the tests the method saw
 motion and named the room of a single person most of the time, when it had learned the rooms on the same day or on several other days. For several
-people it is a hint, not a sensor to rely on, and somebody who sits still is not found. The next thing to learn is how well it works in
-other buildings and with other chips.
+people it is a hint, not a sensor to rely on, and somebody who sits still is not found. The phase adds the direction and the speed, and two routers can check each
+other without anything else to compare with. Breathing and the hum of the mains can be heard, but they are of no use for finding people yet. The next thing to
+learn is how well it works in other buildings and with other chips.
 
 ## Availability
 
 This repository has the method, the [running program](live/) with a tracker for several people and a 3D view of an invented house, a
-smaller example program, and the driver patch. The recordings are not included. Everything here is under the [ISC licence](LICENSE), like
+[small program for each of the other parts](examples/), and the driver patch. The recordings are not included. Everything here is under the [ISC licence](LICENSE), like
 `brcmfmac`. No firmware is included.
 
 ## Acknowledgements
@@ -390,3 +483,5 @@ would be nothing to patch.
     <https://www.mathworks.com/help/wlan/ug/delay-profile-and-fluorescent-lighting-effects.html>
 18. Using the ENF Criterion for Determining the Time of Recording of Short Digital Audio Recordings. IWCF 2009.
     <https://doi.org/10.1007/978-3-642-03521-0_11>
+19. Identifying angle of departure of multi-antenna transmitters. US patent 9814051, 2017. <https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/9814051>
+20. Same Signal, Different Story: Demystifying Receiver Effects in Wi-Fi Channel State Information. 2026. <https://arxiv.org/abs/2605.26836>
