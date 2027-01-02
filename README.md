@@ -40,7 +40,7 @@ flowchart LR
 *Figure 2. The router measures. A computer on the same network does the calculations and shows the view.*
 
 1. **Measure.** The router measures the radio channel (CSI) to every device that stays in one place, about ten times a second. Only the
-   amplitudes are used.
+   amplitudes are used. The phase can also tell which way somebody walks, but that is not in the live program.
 2. **Motion.** The variation on each link is compared with the resting level of that link. Jumps in the level of single receive antennas
    look like motion with nobody there, and are removed.
 3. **Rooms.** Somebody walks around for 25 seconds in each room, in at least two rounds. A linear model learns what movement in each room
@@ -63,7 +63,10 @@ flowchart LR
 | Which room, several people, helped by motion sensors | 26 of 43 test positions | About 19 by luck |
 | Motion shown when it is quiet | 0.6 % of the time | 52 % before the antenna jumps were removed |
 | Is weak movement measured better with more records? ² | Agreement 0.59 at 49 a second, 0.64 at 98 | 0.28 at 10 a second |
+| Which way somebody walks, from the phase ³ | 9 of 9 walks with a known direction. 73 % of all moves the tracker showed | 50 % by luck |
 | Somebody who sits still | Not found | |
+| Breathing ⁴ | Heard now and then, too seldom to be of use | Not heard with nobody in the building |
+| Hum from the mains ⁵ | Follows the frequency of the power grid, correlation 0.81 to 0.90 | At most 0.62 when shifted in time |
 
 ¹ A separate test with fewer rooms and links and a simpler model, so it cannot be compared with the row above. The kind of movement also differed
 between the days, which may explain a part of the drop. When other people were in the building too, learning on more days hardly helped.
@@ -71,6 +74,13 @@ between the days, which may explain a part of the drop. When other people were i
 
 ² Correlation between two random halves of the links, in the calmer half of the seconds. It says how reliable the motion value is, not
 whether the room is right. ([Table 8](REPORT.md#4-results))
+
+³ Few walks, one person at a time. It has not made the rooms or the number of people better yet. ([Table 9](REPORT.md#4-results))
+
+⁴ On two links to the same router, with three minutes of data. Nobody counted the breaths, so it has not been proved.
+([Breathing](REPORT.md#breathing))
+
+⁵ A finding about what the measurements contain. It has not helped to find people. ([Hum from the mains](REPORT.md#hum-from-the-mains))
 
 Every room result comes from recordings that the model had not seen. [Section 4 of the report](REPORT.md#4-results) has all tables, the controls
 with shuffled room names, and the attempts that failed.
@@ -126,13 +136,16 @@ Starting the monitor with a full client list can take a radio down. Read the [pi
 | **[live/](live/)** | The whole method as a running program, with the 3D view |
 | **[examples/sensing.py](examples/sensing.py)** | Motion, rooms and one person, in one small Python program |
 | **[examples/phase.py](examples/phase.py)** | How to use the phase from the Broadcom chip |
+| **[examples/direction.py](examples/direction.py)** | Which way somebody walks, from the phase |
 
 ## Open questions
 
 - **Does it hold in other buildings?** Repeated tests are what the method needs most.
 - **Does it hold with other chips?** Give `Chain.step()` in [live/run.py](live/run.py) one second of amplitudes at a time.
-- **How can somebody who sits still be found?** Several ways have been tried, and none of them held.
-- **How can two people be told from one?** Neither better tracking nor more records a second has been enough.
+- **How can somebody who sits still be found?** Several ways have been tried, and none of them held. Breathing is heard too
+  seldom, and whether a person who sits still changes the hum from the mains has not been tested.
+- **How can two people be told from one?** Neither better tracking nor more records a second has been enough. The direction somebody walks is a new
+  clue, and it has not been tested with two people.
 
 Results that contradict these are as welcome as results that confirm them.
 

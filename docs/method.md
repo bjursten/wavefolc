@@ -67,8 +67,31 @@ difference stays at fixed values, mostly 2.5 to 3 dB apart, and the same values 
 moves from one of these values to another while byte 28 stays the same. One 80 MHz link on 5 GHz showed no such steps in a long
 recording. This was found by comparing records. The code that sets the gain has not been read.
 
+**The record tells which gain was used.** Two bytes in the header of a record, 68 and 69, seem to be a mode and a gain step ([record
+format](csimon.md#record-format)). They changed in 20 to 40 % of the records, and every step colours the antennas and the frequencies a little
+differently. Step 2 takes that for motion as well. Learn how the records with each step differ from the mean of their second, over the last
+minute, and subtract it. When it was quiet that lowered the motion value by 44 % on average. In a first version it was about a third, and the
+same calculation with the steps shuffled gave 0.1 %. Links that were calm already gained nothing. Strong movement was seen just as well without
+it, so the gain is in the weak links. Whether the rooms get better has not been tested, and it is not in the programs here.
+
 The difference can also be used to remove the jumps. In two recordings of 90 s that was about as good as the four steps above, not
 better.
+
+### Which way, from the phase
+
+Step 2 says that somebody moves, not which way. The phase can tell whether the detour over the person gets shorter or longer, which means
+towards the link or away from it. It takes a source with phase, and about 30 records per second or more.
+
+1. Find the start time of each antenna and one phase for the whole record, against what stands still, and take them away.
+2. Subtract the still part. What is left is the echo from what moves.
+3. Compare how much of it turns forwards and backwards, between 2 and 20 Hz. Subtract the level above 20 Hz, which is noise.
+4. The difference divided by the sum is the direction, from -1 to 1. Centre it on the median of the link.
+
+To get a direction in the building, compare all links with what each of them should show. Somebody at a place who takes one step makes the detour
+of each link shorter or longer by an amount that follows from where the router and the device stand. Nothing has to be learned for that.
+
+[`examples/direction.py`](../examples/direction.py) does steps 1 to 4. In tests the direction was right, but it did not make the tracker
+better ([table 9](../REPORT.md#4-results)).
 
 ## Check each link before you go on
 
@@ -77,7 +100,8 @@ A link can look busy and still measure nothing. The number from step 2 cannot te
 - **Fixed states.** Some devices switch between two to four fixed shapes from one answer to the next, also when nothing moves. Mixed
   together they can hide motion or look like it. Learn the shapes from another period, compare each record with the nearest one, and
   treat each state as its own path. In one 90 s recording this raised the difference between quiet and lively seconds from 1 to 16 dB.
-  Whether it finds people better has not been shown.
+  Whether it finds people better has not been shown. One 80 MHz link went back and forth between two shapes about once a second. It looked
+  restless in 41 % of the seconds, and in 5 to 6 % when the shapes were kept apart.
 - **Coherence.** Movement is still there in the next record, a tenth of a second later. Noise is not. Take the correlation between
   each record and the next over five seconds. White noise gives 0.00, and below 0.1 the link counts as noise.
   `sensing.py links <file>` prints it, and how often the antenna levels jump.
@@ -89,7 +113,11 @@ What this showed in the tests:
 - **A link can be almost dead.** One hardly changed when somebody walked past. It looked like plain noise, but most of it was antenna
   jumps, in 97 % of the seconds.
 - **Electronics can look like breathing.** In one case the antenna jumps came at exactly 0.2500 Hz. A person drifts. Something that repeats
-  exactly every four seconds is electronics.
+  exactly every four seconds is electronics. Other devices had a rhythm of their own at 15, 20 or 28 a minute.
+- **Breathing takes patience.** Use three minutes of data, compare with the same link when nobody is in the building, and require that two different
+  devices agree. Even then it was heard too seldom to show somebody who sits still ([the report](../REPORT.md#breathing)).
+- **The mains is in the measurements.** The ratio between antennas can change at 50 and 100 Hz. It is there whether anybody moves or not, and taking
+  it away made almost no difference ([the report](../REPORT.md#hum-from-the-mains)).
 - **Do not throw away a link because it jumps.** The one with the regular jumps also carried real information. Without it the rooms
   got clearly worse.
 - **High coherence does not prove that somebody is there.** A link can be high all the time. Compare a link with itself

@@ -43,10 +43,12 @@ A record has 2048 bytes.
 | 10 | BSSID |
 | 20 | Time in µs, little-endian uint32. It wraps after 71 minutes, and can step back a few µs when records come out of order |
 | 28 | Signal strength at each of the four antennas, in dBm, int8 |
+| 68 | 3 or 131 so far. Probably a mode of the receiver |
+| 69 | 50 to 99 so far. Probably the gain step of the receiver. It follows the level of the record (correlation 0.94 to 0.98) |
 | 96 | I/Q pairs, little-endian int16 |
 
 - Byte 92 tells the bandwidth: 3 is 20 MHz, 15 is 80 MHz and 30 is 160 MHz. That is observed, not a specification, and so are
-  bytes 20 and 28.
+  bytes 20, 28, 68 and 69.
 - The level of the I/Q pairs does not always follow byte 28. On 2.4 GHz the difference moves in fixed steps, see
   [Remove jumps in the antenna levels](method.md#remove-jumps-in-the-antenna-levels).
 - The pairs come in rows of four, one for each antenna of the router. That is an interpretation, based on how the phases
@@ -64,13 +66,17 @@ The method only needs amplitudes. Anybody who wants the phase has to put three t
 
 - **The rows are not evenly spaced.** In tones of 312.5 kHz from the middle of the channel, a 20 MHz record has
   ±4, ±8, ±12, ±16, ±20, ±24 and ±26. At 160 MHz the rows go from -248 to 248, mostly four tones apart, and a few tones are there twice.
-  The positions were worked out from how the phase turns when the timing varies. Four recordings gave the same whole numbers.
+  The positions were worked out from how the phase turns when the timing varies. Four recordings gave the same whole numbers. Later recordings
+  of other links at 20 and 80 MHz fit them too.
 - **Each 20 MHz block has its own sign:** 1, -1, -1, -1, 1, -1, -1, -1, from the lowest frequency.
-- **Single antennas jump in time.** From one record to the next an antenna can be 3.125 ns early or late compared with the others. That is
-  exactly one sample at 320 million samples per second. Correct time and phase for each antenna separately.
+- **Single antennas jump in time.** From one record to the next an antenna can be early or late compared with the others. At 160 MHz the step
+  was 3.125 ns, exactly one sample at 320 million samples per second. At 80 MHz it was mostly 6.25 ns, and at 20 MHz the antennas were 5 to
+  15 ns apart or more, in steps that have not been explained. Find the time of each antenna in every record instead of counting on a fixed step.
+  One phase for the whole record is then enough.
 
 On one 160 MHz recording somebody who moved changed the corrected channel 9.0 times as much as at rest. With one common correction
 for all four antennas it was 1.5 times. Amplitudes alone gave 9.6 times, so the phase does not make motion easier to see.
+What it adds is the [direction](method.md#which-way-from-the-phase).
 
 ## Limits and pitfalls
 

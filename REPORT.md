@@ -13,13 +13,14 @@ In tests, a moving person raises the measured variation about ten times on a goo
 in 77 % of 5-second windows in a round the model had not seen (chance 11 %), and in 89 % without one unreliable link. Both rounds were made on
 the same day. In a smaller test the model was right in 68 % of 3-second windows when it had learned on the same day, 47 % when it had learned
 on one other day and 65 % on two others (chance 17 %). With several people moving, and help from ordinary motion sensors, the right room
-was found for 26 of 43 test positions. About 19 would be luck. People sitting still could not be told from an empty room, and breathing
-was not found. When it was quiet the method first showed motion 52 % of the time. The cause was
+was found for 26 of 43 test positions. About 19 would be luck. People sitting still could not be told from an empty room. A rhythm like
+breathing was heard now and then, too seldom to be of use. When it was quiet the method first showed motion 52 % of the time. The cause was
 sudden jumps in the level of single receive antennas, and when they were removed 0.6 % was left. Weak movement was measured much more reliably
-with about 50 records per second than with 10.
+with about 50 records per second than with 10. From the phase it was also possible to tell which way somebody walked, in 9 of 9 walks with a known
+direction, but that has not made the rooms or the number of people better.
 
-The measurements came from the channel monitor in a Broadcom BCM43684 chip, `csimon`, read through Linux's open `brcmfmac` driver with
-unmodified firmware, except in the test of faster measuring. The only earlier uses of it that have been found go through Broadcom's closed
+The measurements came from the channel monitor in a Broadcom BCM43684 chip, `csimon`, read through Linux's open `brcmfmac` driver with unmodified
+firmware, except in the tests of faster measuring and of direction. The only earlier uses of it that have been found go through Broadcom's closed
 driver. The evaluation is small, and nobody has reproduced it yet.
 
 ## 1. Introduction
@@ -110,8 +111,8 @@ published header `bcm_csimon.h` (ISC licence). No code was copied. Commands and 
 
 ### 3.3 Setup
 
-- A router with the BCM43684 chip, firmware 17.10.188.75, about 10 records per second and device. Table 8 is the exception. It used faster
-  measuring, and firmware where the check of which clients may be measured had been changed locally.
+- A router with the BCM43684 chip, firmware 17.10.188.75, about 10 records per second and device. Tables 8 and 9 are the exceptions. They used faster
+  measuring, and firmware where the check of which clients may be measured had been changed locally. Table 9 used routers of the same type together.
 - Ordinary Wi-Fi devices that stay in one place as the other ends. No Wi-Fi hardware was added for the measurements. One link was
   unreliable, so results are given with and without it.
 - Portable devices are kept out of the room model, because they move.
@@ -154,11 +155,12 @@ second figure 40 % of the time.
 | Tried | Outcome |
 |---|---|
 | People sitting still | Could not be told from an empty room |
-| Breathing, at 10 records per second | No common peak in the spectrum |
+| Breathing, in short recordings at 10 records per second | No common peak in the spectrum. Longer recordings are described [below](#breathing) |
 | Phase difference between antennas | Contrast 2.6, against 5 for amplitude |
 | The whole channel with its phase, each antenna corrected in time ([appendix A](docs/csimon.md#using-the-phase)) | Contrast 9.0, against 9.6 for averaged amplitudes. Same recording as table 1 |
 | Where along the path somebody moves, from the phase at 160 MHz | Motion was seen, but not where. A fixed echo that is blocked looks the same |
 | The direction to a device, from the phase between antennas | No better than with shuffled positions |
+| Giving the tracker the direction somebody walks (table 9) | Slightly better predictions, no better rooms, more figures |
 | Walking speed, from one link measured 46 times a second instead of 10 | Did not follow the motion sensors better than chance. There were few events, so a weak effect could have been missed |
 | Small neural network trained on added-up recordings of one person | 74-77 % of the rooms in artificial mixtures of three people, against 33 % before. On real measurements it was worse: 0.63-0.72 against 0.82, where 0.5 is chance |
 | Splitting each second into a mixture of known rooms | False second figure 75 % of the time, against 28 % |
@@ -234,6 +236,71 @@ many devices are measured.
 difference, and sixteen times lowered the share of right places from 83 to 75 %. That test learned and tested within the same round. It suggests
 that noise is not what limits the room model.
 
+*Table 9. Which way somebody walks, from the phase, at about 45 records per second. Only the places of the routers and devices were used, and nothing was
+learned. The main tests were written down before they were run. Stricter controls and the rows about moves in the tracker were added afterwards.*
+
+| Test | Right | By luck |
+|---|---|---|
+| Walks with a known direction, all links | 9 of 9 | Half |
+| The same with fewer links, the worst case | 7 of 9 | Half |
+| Opposite walks gave opposite signs | 15 of 16 pairs | Half. Less than 1 % of shuffled directions did as well |
+| All moves between rooms that the tracker showed | 73 % of 93 | 50 % |
+| The same, the half with the clearest direction | 85 % | 50 % |
+| The two halves of the antennas agree when something moves | 82 and 94 % in two recordings | 50 % |
+
+The walks were few, between the same few places, and mostly with one person walking at a time. The tracker is a weak witness, because it builds
+on the amplitudes of the same links. In an earlier test on other recordings the direction was no better than luck. The numbers were computed with
+the two outermost tones of the 20 MHz records placed 0.6 MHz too far out. A later check showed no clear difference.
+
+**The direction did not make the tracker better.** A model that follows place and direction second by second was given the direction. It
+predicted what the links would show 2, 4 and 6 seconds later slightly better (0.05 to 0.08 bits per second more, on top of 1.1 to 2.0), and
+worse when the direction was reversed. But the right room was the most likely one within 3 seconds in 13 of 16 cases, against 16 of 16 without
+that model, and more figures were shown. The model assumed one person, which may be the reason.
+
+### Breathing
+
+The first try used short recordings and found nothing (table 4). It takes about three minutes of data, and a comparison with the same link when
+nobody is in the building. With that, two links to the same router now and then showed the same slow rhythm.
+
+- Both links were clear in 14 % of the windows. They then agreed within one breath a minute in 86 %, against 33 to 47 % when one of them was shifted
+  in time. The windows overlap, so there are fewer independent ones than that suggests.
+- With nobody in the building it was not seen in any of 53 windows.
+- Nobody counted the breaths, so it has not been proved that it was breathing.
+- Several devices have an electronic rhythm of their own in the same range. Two different devices therefore have to agree.
+- With that rule the program was sure in only 2 % of the minutes in the latest run, with people in the building. It cannot tell who it is or in which
+  room, so it is not used for the figures and is not among the programs here.
+
+The calculation was also tested against a known rate, in public recordings of a breathing manikin between two other routers [16].
+
+*Table 10. Breathing of the manikin, one minute of data, 12 to 28 breaths a minute. Right means within one breath. Guessing gives about 2 of 17.*
+
+| Transmitter weakened by | Phase between antennas | Amplitudes alone |
+|---|---|---|
+| 0 dB | 17 of 17 | 9 of 17 |
+| 10 dB | 16 of 17 | 3 of 17 |
+| 20 dB | 6 of 17 | 2 of 17 |
+| 30 dB | 4 of 17 | 0 of 17 |
+
+With the Broadcom chip it was the other way round. An artificial rhythm added to real measurements was found in 44 % of the windows from the
+amplitudes and in 18 % from the ratio between antennas, and a stronger one in 78 and 44 %. Which of them is best depends on the receiver. There is no
+recording without breathing in the public data, so table 10 says nothing about false alarms.
+
+### Hum from the mains
+
+The ratio between the receive antennas changes at 50 and 100 Hz, in step with the mains. Tones that fast can be seen although there are only about 45
+records per second, because the records are unevenly spaced and each one has its time in microseconds.
+
+- The frequency of the mains wanders a little all the time. Many links to different devices showed the same wander, but not all. 50 and 100 Hz
+  gave the same curve separately (correlation 0.92), and two made-up frequencies gave nothing.
+- The curve followed the grid frequency published by a grid operator, with correlation 0.90 at a delay of 55 s. The delay was chosen on that
+  recording. With the delay locked, later recordings gave 0.81 to 0.90. At delays more than two minutes off the highest was 0.62.
+- The cause is not known. Rectifiers in power supplies are a likely one. Fluorescent lamps are known to change the channel at twice the mains
+  frequency, and simulations of Wi-Fi channels can include that [17]. Switching lights off changed nothing in the few cases checked.
+- **It does not help to find people so far.** Taking the hum away lowered the resting level by 0.4 %, and movement was seen just as well with it.
+  Whether somebody who sits still changes it has not been tested.
+
+A short search found no earlier report of the wander of the mains being read from Wi-Fi channel measurements.
+
 ## 5. Discussion
 
 - **A link senses a zone, not a room.** It also reacts through interior walls. "The room where the device stands" is the wrong
@@ -260,19 +327,23 @@ that noise is not what limits the room model.
 - In table 8 nobody knows how much movement there really was. Agreement between the links shows less noise, not a right answer.
 - Some thresholds were chosen on the same data as they were tested on.
 - In table 3 the motion sensors help the tracker, so the numbers do not describe Wi-Fi alone.
+- Table 9 has nine walks with a known direction. It has not been tested with several people walking at the same time.
+- The breathing heard with the Broadcom chip has no counted breaths to compare with. Table 10 is a manikin and other routers.
+- The hum has been compared with the grid in a few recordings only, close to each other in time.
 - In table 6 motion sensors decide what is quiet, and they can miss somebody. The limits were set on the same data. The correction was only
-  tested on 20 MHz links. The jumps probably come from the gain of the receiver
-  ([docs/method.md](docs/method.md#remove-jumps-in-the-antenna-levels)). That is a conclusion from the records, and the code that sets the gain has
-  not been read.
-- **The monitor can take a radio down.** Stopping and starting it with a full client list can do that. See the pitfalls in
-  [appendix A](docs/csimon.md).
+  tested on 20 MHz links. The jumps probably come from the gain of the receiver, and two bytes in the record seem to tell which gain was used
+  ([docs/method.md](docs/method.md#remove-jumps-in-the-antenna-levels)). That is a conclusion from the records, and the code that sets the gain
+  has not been read.
+- **The monitor can take a radio down.** Stopping and starting it with a full client list can do that. See the pitfalls in [appendix
+  A](docs/csimon.md).
 - Tested on one firmware version only.
 
 ## 7. Privacy
 
 The method can show that somebody is home and roughly where, through walls and without them noticing. Use it only on your own
 network and in your own home, and tell the people who live there. Recordings of this kind show when people are
-present, so none are published.
+present, so none are published. They can also carry the breathing of somebody who lies still, and the hum of the mains. In sound recordings the wander
+of the mains is used to find out when they were made [18], and the same may be possible here.
 
 ## 8. Conclusion
 
@@ -313,3 +384,9 @@ would be nothing to patch.
 14. Wisp. 2026. <https://github.com/albert-canfield/wisp>
 15. WiDetect: Robust Motion Detection with a Statistical Electromagnetic Model. IMWUT 2019.
     <https://doi.org/10.1145/3351280>
+16. BreatheSmart: recordings of a breathing manikin between two Wi-Fi routers. NIST. <https://doi.org/10.18434/mds2-2963>.
+    Described in IEEE Access 2022, <https://doi.org/10.1109/ACCESS.2022.3230003>
+17. Delay Profile and Fluorescent Lighting Effects. MathWorks, WLAN Toolbox.
+    <https://www.mathworks.com/help/wlan/ug/delay-profile-and-fluorescent-lighting-effects.html>
+18. Using the ENF Criterion for Determining the Time of Recording of Short Digital Audio Recordings. IWCF 2009.
+    <https://doi.org/10.1007/978-3-642-03521-0_11>

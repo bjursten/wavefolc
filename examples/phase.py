@@ -5,7 +5,7 @@
     phase.py FILE          raw csimon records from one client, as in docs/csimon.md
 
 Three things have to be put right first: the rows are not evenly spaced in frequency, each 20 MHz block has its own sign,
-and single antennas jump one sample in time from record to record."""
+and single antennas jump in time from record to record."""
 import sys
 import numpy as np
 
@@ -28,17 +28,21 @@ def tones(blocks):
     return np.array([-t for t in reversed(up)] + up)
 
 
-def read(path):
-    """-> tones, channel[record, tone, antenna]. Only the most common bandwidth."""
+def read(path, times=False):
+    """-> tones, channel[record, tone, antenna], and with times the seconds of each record. Only the most common bandwidth."""
     raw = np.fromfile(path, np.uint8)
     raw = raw[:len(raw) // 2048 * 2048].reshape(-1, 2048)
     width = np.bincount(raw[:, 92]).argmax()
     tone = tones({3: 1, 15: 4, 30: 8}[int(width)])
-    iq = raw[raw[:, 92] == width][:, 96:96 + 16 * len(tone)].copy().view('<i2').reshape(-1, len(tone), 4, 2).astype(float)
+    raw = raw[raw[:, 92] == width]
+    clock = raw[:, 20:24].copy().view('<u4')[:, 0].astype(np.int64)
+    clock = np.cumsum(np.r_[0, (np.diff(clock) + 2 ** 31) % 2 ** 32 - 2 ** 31]) / 1e6        # it wraps after 71 minutes
+    iq = raw[:, 96:96 + 16 * len(tone)].copy().view('<i2').reshape(-1, len(tone), 4, 2).astype(float)
     h = iq[..., 0] + 1j * iq[..., 1]
     heard = (h != 0).any(1)                                         # an antenna can be silent for a while
     h, heard = h[:, :, heard.mean(0) > .5], heard[:, heard.mean(0) > .5]
-    return straighten(tone, h[heard.all(1)])
+    out = straighten(tone, h[heard.all(1)])
+    return (*out, clock[heard.all(1)]) if times else out
 
 
 def straighten(tone, h):
